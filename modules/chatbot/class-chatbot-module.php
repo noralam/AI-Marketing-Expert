@@ -104,7 +104,6 @@ class ChatbotModule extends Module {
 		if ( version_compare( $installed, AIME_CHATBOT_DB_VERSION, '>=' ) ) {
 			return;
 		}
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		global $wpdb;
 		$charset = $wpdb->get_charset_collate();
 		$this->create_tables( $charset );
@@ -114,6 +113,10 @@ class ChatbotModule extends Module {
 	public function create_tables( string $charset_collate ): void {
 		global $wpdb;
 		$p = $wpdb->prefix;
+
+		if ( ! function_exists( 'dbDelta' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		}
 
 		// Chatbot instances.
 		dbDelta( "CREATE TABLE {$p}aime_chatbot_bots (
@@ -231,8 +234,7 @@ class ChatbotModule extends Module {
 		// enforce it directly for installs upgrading from the old DEFAULT 1 schema.
 		// Existing rows are left untouched to preserve any admin-published state.
 		$conversations_table = $p . 'aime_chatbot_conversations';
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Fixed schema DDL, table name is internal.
-		$wpdb->query( "ALTER TABLE {$conversations_table} MODIFY is_public tinyint(1) NOT NULL DEFAULT 0" );
+		$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY is_public tinyint(1) NOT NULL DEFAULT 0', $conversations_table ) );
 	}
 
 	/* ── Public Discussions Shortcode ────────────────────── */
@@ -282,35 +284,83 @@ class ChatbotModule extends Module {
 			return (string) $cached;
 		}
 
-		$where = 'WHERE c.is_public = 1'
-			. " AND EXISTS (SELECT 1 FROM {$p}aime_chatbot_messages vm WHERE vm.conversation_id = c.id AND vm.sender_type = 'visitor')";
-		$args  = array();
+		$conv_table = $p . 'aime_chatbot_conversations';
+		$msg_table  = $p . 'aime_chatbot_messages';
+		$bot_table  = $p . 'aime_chatbot_bots';
 
 		if ( $bot_id ) {
-			$where .= ' AND c.bot_id = %d';
-			$args[] = $bot_id;
+			$total = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT COUNT(*) FROM %i c
+					WHERE c.is_public = 1
+					AND EXISTS (SELECT 1 FROM %i vm WHERE vm.conversation_id = c.id AND vm.sender_type = %s)
+					AND c.bot_id = %d',
+					$conv_table,
+					$msg_table,
+					'visitor',
+					$bot_id
+				)
+			);
+			$items = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT c.id, c.visitor_name, c.status, c.created_at,
+						b.name AS bot_name,
+						(SELECT COUNT(*) FROM %i m WHERE m.conversation_id = c.id AND m.sender_type IN (\'visitor\',\'ai\',\'agent\')) AS message_count,
+						(SELECT m2.content FROM %i m2 WHERE m2.conversation_id = c.id AND m2.sender_type = %s ORDER BY m2.id ASC LIMIT 1) AS first_message
+					FROM %i c
+					LEFT JOIN %i b ON b.id = c.bot_id
+					WHERE c.is_public = 1
+					AND EXISTS (SELECT 1 FROM %i vm WHERE vm.conversation_id = c.id AND vm.sender_type = %s)
+					AND c.bot_id = %d
+					ORDER BY c.created_at DESC
+					LIMIT %d OFFSET %d',
+					$msg_table,
+					$msg_table,
+					'visitor',
+					$conv_table,
+					$bot_table,
+					$msg_table,
+					'visitor',
+					$bot_id,
+					$per_page,
+					$offset
+				)
+			);
+		} else {
+			$total = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT COUNT(*) FROM %i c
+					WHERE c.is_public = 1
+					AND EXISTS (SELECT 1 FROM %i vm WHERE vm.conversation_id = c.id AND vm.sender_type = %s)',
+					$conv_table,
+					$msg_table,
+					'visitor'
+				)
+			);
+			$items = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT c.id, c.visitor_name, c.status, c.created_at,
+						b.name AS bot_name,
+						(SELECT COUNT(*) FROM %i m WHERE m.conversation_id = c.id AND m.sender_type IN (\'visitor\',\'ai\',\'agent\')) AS message_count,
+						(SELECT m2.content FROM %i m2 WHERE m2.conversation_id = c.id AND m2.sender_type = %s ORDER BY m2.id ASC LIMIT 1) AS first_message
+					FROM %i c
+					LEFT JOIN %i b ON b.id = c.bot_id
+					WHERE c.is_public = 1
+					AND EXISTS (SELECT 1 FROM %i vm WHERE vm.conversation_id = c.id AND vm.sender_type = %s)
+					ORDER BY c.created_at DESC
+					LIMIT %d OFFSET %d',
+					$msg_table,
+					$msg_table,
+					'visitor',
+					$conv_table,
+					$bot_table,
+					$msg_table,
+					'visitor',
+					$per_page,
+					$offset
+				)
+			);
 		}
-
-		$count_sql = "SELECT COUNT(*) FROM {$p}aime_chatbot_conversations c {$where}";
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		$total = (int) ( $args ? $wpdb->get_var( $wpdb->prepare( $count_sql, ...$args ) ) : $wpdb->get_var( $count_sql ) );
-
-		$query_args   = $args;
-		$query_args[] = $per_page;
-		$query_args[] = $offset;
-
-		$sql = "SELECT c.id, c.visitor_name, c.status, c.created_at,
-					b.name AS bot_name,
-					(SELECT COUNT(*) FROM {$p}aime_chatbot_messages m WHERE m.conversation_id = c.id AND m.sender_type IN ('visitor','ai','agent')) AS message_count,
-					(SELECT m2.content FROM {$p}aime_chatbot_messages m2 WHERE m2.conversation_id = c.id AND m2.sender_type = 'visitor' ORDER BY m2.id ASC LIMIT 1) AS first_message
-				FROM {$p}aime_chatbot_conversations c
-				LEFT JOIN {$p}aime_chatbot_bots b ON b.id = c.bot_id
-				{$where}
-				ORDER BY c.created_at DESC
-				LIMIT %d OFFSET %d";
-
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		$items      = $wpdb->get_results( $wpdb->prepare( $sql, ...$query_args ) );
 		$total_pages = max( 1, (int) ceil( $total / $per_page ) );
 		$current_url = remove_query_arg( array( 'aime_page', 'aime_conv' ) );
 
@@ -443,12 +493,18 @@ class ChatbotModule extends Module {
 			return (string) $cached;
 		}
 
+		$conv_table = $p . 'aime_chatbot_conversations';
+		$bot_table  = $p . 'aime_chatbot_bots';
+		$msg_table  = $p . 'aime_chatbot_messages';
+
 		$conversation = $wpdb->get_row( $wpdb->prepare(
-			"SELECT c.id, c.visitor_name, c.status, c.created_at,
+			'SELECT c.id, c.visitor_name, c.status, c.created_at,
 					b.name AS bot_name
-			 FROM {$p}aime_chatbot_conversations c
-			 LEFT JOIN {$p}aime_chatbot_bots b ON b.id = c.bot_id
-			 WHERE c.id = %d AND c.is_public = 1",
+			 FROM %i c
+			 LEFT JOIN %i b ON b.id = c.bot_id
+			 WHERE c.id = %d AND c.is_public = 1',
+			$conv_table,
+			$bot_table,
 			$conv_id
 		) );
 
@@ -457,11 +513,12 @@ class ChatbotModule extends Module {
 		}
 
 		$messages = $wpdb->get_results( $wpdb->prepare(
-			"SELECT sender_type, content, created_at
-			 FROM {$p}aime_chatbot_messages
+			'SELECT sender_type, content, created_at
+			 FROM %i
 			 WHERE conversation_id = %d
-			   AND sender_type IN ('visitor','ai','agent')
-			 ORDER BY created_at ASC",
+			   AND sender_type IN (\'visitor\',\'ai\',\'agent\')
+			 ORDER BY created_at ASC',
+			$msg_table,
 			$conv_id
 		) );
 
@@ -547,24 +604,47 @@ class ChatbotModule extends Module {
 			return $empty;
 		}
 
-		// Only real chats count: the visitor must have written at least one message.
-		$real = "EXISTS (
-			SELECT 1 FROM {$p}aime_chatbot_messages mv
-			WHERE mv.conversation_id = c.id AND mv.sender_type = 'visitor'
-		)";
+		$conv_table = $p . 'aime_chatbot_conversations';
+		$msg_table  = $p . 'aime_chatbot_messages';
+		$bot_table  = $p . 'aime_chatbot_bots';
 
 		$stats = array(
-			'total_conversations'  => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_chatbot_conversations c WHERE {$real}" ),
-			'active_conversations' => (int) $wpdb->get_var( $wpdb->prepare(
-				"SELECT COUNT(*) FROM {$p}aime_chatbot_conversations c WHERE c.status = %s AND {$real}",
-				'active'
-			) ),
-			'total_messages'       => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_chatbot_messages WHERE sender_type != 'system'" ),
-			'leads_captured'       => (int) $wpdb->get_var( $wpdb->prepare(
-				"SELECT COUNT(*) FROM {$p}aime_chatbot_conversations c WHERE c.lead_captured = %d AND {$real}",
-				1
-			) ),
-			'total_bots'           => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_chatbot_bots" ),
+			'total_conversations'  => (int) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT COUNT(*) FROM %i c WHERE EXISTS (SELECT 1 FROM %i mv WHERE mv.conversation_id = c.id AND mv.sender_type = %s)',
+					$conv_table,
+					$msg_table,
+					'visitor'
+				)
+			),
+			'active_conversations' => (int) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT COUNT(*) FROM %i c WHERE c.status = %s AND EXISTS (SELECT 1 FROM %i mv WHERE mv.conversation_id = c.id AND mv.sender_type = %s)',
+					$conv_table,
+					'active',
+					$msg_table,
+					'visitor'
+				)
+			),
+			'total_messages'       => (int) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT COUNT(*) FROM %i WHERE sender_type != %s',
+					$msg_table,
+					'system'
+				)
+			),
+			'leads_captured'       => (int) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT COUNT(*) FROM %i c WHERE c.lead_captured = %d AND EXISTS (SELECT 1 FROM %i mv WHERE mv.conversation_id = c.id AND mv.sender_type = %s)',
+					$conv_table,
+					1,
+					$msg_table,
+					'visitor'
+				)
+			),
+			'total_bots'           => (int) $wpdb->get_var(
+				$wpdb->prepare( 'SELECT COUNT(*) FROM %i', $bot_table )
+			),
 		);
 		wp_cache_set( $cache_key, $stats, self::CACHE_GROUP, self::CACHE_TTL );
 
@@ -589,7 +669,8 @@ class ChatbotModule extends Module {
 
 		$count = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$p}aime_chatbot_conversations WHERE created_at >= %s",
+				'SELECT COUNT(*) FROM %i WHERE created_at >= %s',
+				$p . 'aime_chatbot_conversations',
 				gmdate( 'Y-m-01 00:00:00' )
 			)
 		);
@@ -735,7 +816,8 @@ class ChatbotModule extends Module {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		$bot = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_chatbot_bots WHERE status = %s ORDER BY id ASC LIMIT 1",
+			"SELECT * FROM %i WHERE status = %s ORDER BY id ASC LIMIT 1",
+			$wpdb->prefix . 'aime_chatbot_bots',
 			'active'
 		) );
 		wp_cache_set( $cache_key, $bot ?: null, self::CACHE_GROUP, self::CACHE_TTL );
@@ -850,14 +932,20 @@ class ChatbotModule extends Module {
 		global $wpdb;
 		$p = $wpdb->prefix;
 
+		$conv_table = $p . 'aime_chatbot_conversations';
+		$msg_table  = $p . 'aime_chatbot_messages';
+
 		// Auto-close conversations inactive for >24 hours.
 		$wpdb->query( $wpdb->prepare(
-			"UPDATE {$p}aime_chatbot_conversations
-			 SET status = 'closed', ended_at = %s, updated_at = %s
-			 WHERE status = 'active'
-			   AND updated_at < %s",
+			'UPDATE %i
+			 SET status = %s, ended_at = %s, updated_at = %s
+			 WHERE status = %s
+			   AND updated_at < %s',
+			$conv_table,
+			'closed',
 			current_time( 'mysql', true ),
 			current_time( 'mysql', true ),
+			'active',
 			gmdate( 'Y-m-d H:i:s', strtotime( '-24 hours' ) )
 		) );
 
@@ -871,7 +959,8 @@ class ChatbotModule extends Module {
 			// Get conversation IDs to delete.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			$old_ids = $wpdb->get_col( $wpdb->prepare(
-				"SELECT id FROM {$p}aime_chatbot_conversations WHERE created_at < %s",
+				'SELECT id FROM %i WHERE created_at < %s',
+				$conv_table,
 				$cutoff
 			) );
 
@@ -879,16 +968,18 @@ class ChatbotModule extends Module {
 				$placeholders = implode( ',', array_fill( 0, count( $old_ids ), '%d' ) );
 
 				// Delete messages first.
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 				$wpdb->query( $wpdb->prepare(
-					"DELETE FROM {$p}aime_chatbot_messages WHERE conversation_id IN ({$placeholders})",
+					"DELETE FROM %i WHERE conversation_id IN ({$placeholders})",
+					$msg_table,
 					...$old_ids
 				) );
 
 				// Delete conversations.
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 				$wpdb->query( $wpdb->prepare(
-					"DELETE FROM {$p}aime_chatbot_conversations WHERE id IN ({$placeholders})",
+					"DELETE FROM %i WHERE id IN ({$placeholders})",
+					$conv_table,
 					...$old_ids
 				) );
 			}

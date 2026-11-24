@@ -127,8 +127,6 @@ class SeoModule extends Module {
 			return;
 		}
 
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-
 		global $wpdb;
 		$charset = $wpdb->get_charset_collate();
 		$this->create_tables( $charset );
@@ -139,6 +137,10 @@ class SeoModule extends Module {
 	public function create_tables( string $charset_collate ): void {
 		global $wpdb;
 		$p = $wpdb->prefix;
+
+		if ( ! function_exists( 'dbDelta' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		}
 
 		// Keywords table.
 		dbDelta( "CREATE TABLE {$p}aime_seo_keywords (
@@ -321,16 +323,18 @@ class SeoModule extends Module {
 		}
 
 		return array(
-			'total_keywords'   => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_seo_keywords" ),
+			'total_keywords'   => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $p . 'aime_seo_keywords' ) ),
 			'tracked_keywords' => (int) $wpdb->get_var( $wpdb->prepare(
-				"SELECT COUNT(*) FROM {$p}aime_seo_keywords WHERE status = %s",
+				'SELECT COUNT(*) FROM %i WHERE status = %s',
+				$p . 'aime_seo_keywords',
 				'targeted'
 			) ),
-			'total_topics'     => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_seo_topics" ),
-			'total_audits'     => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_seo_audits" ),
-			'avg_audit_score'  => (float) $wpdb->get_var( "SELECT ROUND(AVG(overall_score), 1) FROM {$p}aime_seo_audits WHERE overall_score > 0" ) ?: 0,
+			'total_topics'     => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $p . 'aime_seo_topics' ) ),
+			'total_audits'     => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $p . 'aime_seo_audits' ) ),
+			'avg_audit_score'  => (float) $wpdb->get_var( $wpdb->prepare( 'SELECT ROUND(AVG(overall_score), 1) FROM %i WHERE overall_score > 0', $p . 'aime_seo_audits' ) ) ?: 0,
 			'total_backlinks'  => (int) $wpdb->get_var( $wpdb->prepare(
-				"SELECT COUNT(*) FROM {$p}aime_seo_backlinks WHERE status = %s",
+				'SELECT COUNT(*) FROM %i WHERE status = %s',
+				$p . 'aime_seo_backlinks',
 				'acquired'
 			) ),
 		);
@@ -390,7 +394,7 @@ class SeoModule extends Module {
 			return 0;
 		}
 
-		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_seo_keywords" );
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $p . 'aime_seo_keywords' ) );
 	}
 
 	/* ── Tracked keywords count ─────────────────────────── */
@@ -424,7 +428,7 @@ class SeoModule extends Module {
 			return 0;
 		}
 
-		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$full}" );
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $full ) );
 	}
 
 	public static function get_topic_count(): int {

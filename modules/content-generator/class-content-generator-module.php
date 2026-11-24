@@ -84,8 +84,6 @@ class ContentGeneratorModule extends Module {
 			return;
 		}
 
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-
 		global $wpdb;
 		$charset = $wpdb->get_charset_collate();
 		$this->create_tables( $charset );
@@ -103,6 +101,10 @@ class ContentGeneratorModule extends Module {
 	public function create_tables( string $charset_collate ): void {
 		global $wpdb;
 		$p = $wpdb->prefix;
+
+		if ( ! function_exists( 'dbDelta' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		}
 
 		// Articles table.
 		dbDelta( "CREATE TABLE {$p}aime_content_articles (
@@ -350,7 +352,9 @@ class ContentGeneratorModule extends Module {
 			global $wpdb;
 			$table = $wpdb->prefix . 'aime_content_images';
 			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
-				require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+				if ( ! function_exists( 'dbDelta' ) ) {
+					require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+				}
 				dbDelta( "CREATE TABLE {$table} (
 					id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 					provider VARCHAR(20) NOT NULL DEFAULT '',
@@ -374,9 +378,9 @@ class ContentGeneratorModule extends Module {
 		if ( version_compare( $installed_version, '1.5.0', '<' ) ) {
 			global $wpdb;
 			$table = $wpdb->prefix . 'aime_content_articles';
-			$col   = $wpdb->get_results( "SHOW COLUMNS FROM {$table} LIKE 'scheduled_publish_at'" );
+			$col   = $wpdb->get_results( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, 'scheduled_publish_at' ) );
 			if ( empty( $col ) ) {
-				$wpdb->query( "ALTER TABLE {$table} ADD COLUMN scheduled_publish_at DATETIME DEFAULT NULL AFTER updated_at" );
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN scheduled_publish_at DATETIME DEFAULT NULL AFTER updated_at', $table ) );
 			}
 		}
 
@@ -384,9 +388,9 @@ class ContentGeneratorModule extends Module {
 		if ( version_compare( $installed_version, '1.4.0', '<' ) ) {
 			global $wpdb;
 			$table = $wpdb->prefix . 'aime_content_articles';
-			$col   = $wpdb->get_results( "SHOW COLUMNS FROM {$table} LIKE 'brand_voice_id'" );
+			$col   = $wpdb->get_results( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, 'brand_voice_id' ) );
 			if ( empty( $col ) ) {
-				$wpdb->query( "ALTER TABLE {$table} ADD COLUMN brand_voice_id BIGINT UNSIGNED DEFAULT NULL AFTER preset_id" );
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN brand_voice_id BIGINT UNSIGNED DEFAULT NULL AFTER preset_id', $table ) );
 			}
 		}
 
@@ -394,9 +398,9 @@ class ContentGeneratorModule extends Module {
 		if ( version_compare( $installed_version, '1.3.0', '<' ) ) {
 			global $wpdb;
 			$table = $wpdb->prefix . 'aime_content_articles';
-			$col   = $wpdb->get_results( "SHOW COLUMNS FROM {$table} LIKE 'post_type'" );
+			$col   = $wpdb->get_results( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, 'post_type' ) );
 			if ( empty( $col ) ) {
-				$wpdb->query( "ALTER TABLE {$table} ADD COLUMN post_type VARCHAR(50) NOT NULL DEFAULT 'post' AFTER wp_post_id" );
+				$wpdb->query( $wpdb->prepare( "ALTER TABLE %i ADD COLUMN post_type VARCHAR(50) NOT NULL DEFAULT 'post' AFTER wp_post_id", $table ) );
 			}
 		}
 
@@ -404,9 +408,9 @@ class ContentGeneratorModule extends Module {
 		if ( version_compare( $installed_version, '1.2.0', '<' ) ) {
 			global $wpdb;
 			$table = $wpdb->prefix . 'aime_content_articles';
-			$col   = $wpdb->get_results( "SHOW COLUMNS FROM {$table} LIKE 'featured_image_id'" );
+			$col   = $wpdb->get_results( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, 'featured_image_id' ) );
 			if ( empty( $col ) ) {
-				$wpdb->query( "ALTER TABLE {$table} ADD COLUMN featured_image_id BIGINT UNSIGNED DEFAULT NULL AFTER featured_image_url" );
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN featured_image_id BIGINT UNSIGNED DEFAULT NULL AFTER featured_image_url', $table ) );
 			}
 		}
 
@@ -450,12 +454,14 @@ class ContentGeneratorModule extends Module {
 			);
 		}
 
+		$articles_table = $p . 'aime_content_articles';
+
 		return array(
-			'total_articles'     => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_content_articles" ),
-			'published_articles' => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$p}aime_content_articles WHERE status = %s", 'published' ) ),
-			'draft_articles'     => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$p}aime_content_articles WHERE status = %s", 'draft' ) ),
-			'avg_seo_score'      => (float) $wpdb->get_var( "SELECT ROUND(AVG(seo_score), 1) FROM {$p}aime_content_articles WHERE seo_score > 0" ) ?: 0,
-			'total_words'        => (int) $wpdb->get_var( "SELECT SUM(actual_word_count) FROM {$p}aime_content_articles" ) ?: 0,
+			'total_articles'     => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $articles_table ) ),
+			'published_articles' => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s', $articles_table, 'published' ) ),
+			'draft_articles'     => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s', $articles_table, 'draft' ) ),
+			'avg_seo_score'      => (float) $wpdb->get_var( $wpdb->prepare( 'SELECT ROUND(AVG(seo_score), 1) FROM %i WHERE seo_score > 0', $articles_table ) ) ?: 0,
+			'total_words'        => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT SUM(actual_word_count) FROM %i', $articles_table ) ) ?: 0,
 		);
 	}
 
@@ -472,7 +478,8 @@ class ContentGeneratorModule extends Module {
 
 		return (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$p}aime_content_articles WHERE created_at >= %s",
+				'SELECT COUNT(*) FROM %i WHERE created_at >= %s',
+				$p . 'aime_content_articles',
 				gmdate( 'Y-m-01 00:00:00' )
 			)
 		);

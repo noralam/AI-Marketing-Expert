@@ -78,7 +78,7 @@ class AiWorkflowGenerator {
 		$social_table = $wpdb->prefix . 'aime_social_accounts';
 		$connected_social = array();
 		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $social_table ) ) === $social_table ) {
-			$connected_social = (array) $wpdb->get_col( "SELECT DISTINCT platform FROM {$social_table} WHERE status = 'connected'" );
+			$connected_social = (array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT platform FROM %i WHERE status = 'connected'", $social_table ) );
 		}
 
 		$system_prompt = "You are an expert Marketing Automation Architect for WordPress.

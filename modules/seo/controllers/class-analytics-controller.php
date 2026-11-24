@@ -80,23 +80,34 @@ class AnalyticsController {
 		global $wpdb;
 		$p = $wpdb->prefix;
 
+		$kw_table = $p . 'aime_seo_keywords';
+
 		$by_intent = $wpdb->get_results(
-			"SELECT intent, COUNT(*) as count FROM {$p}aime_seo_keywords GROUP BY intent ORDER BY count DESC"
+			$wpdb->prepare(
+				'SELECT intent, COUNT(*) as count FROM %i GROUP BY intent ORDER BY count DESC',
+				$kw_table
+			)
 		);
 
 		$by_status = $wpdb->get_results(
-			"SELECT status, COUNT(*) as count FROM {$p}aime_seo_keywords GROUP BY status ORDER BY count DESC"
+			$wpdb->prepare(
+				'SELECT status, COUNT(*) as count FROM %i GROUP BY status ORDER BY count DESC',
+				$kw_table
+			)
 		);
 
 		$by_difficulty = $wpdb->get_results(
-			"SELECT
-				CASE
-					WHEN difficulty_score <= 30 THEN 'easy'
-					WHEN difficulty_score <= 60 THEN 'medium'
-					ELSE 'hard'
-				END as difficulty_range,
-				COUNT(*) as count
-			FROM {$p}aime_seo_keywords GROUP BY difficulty_range ORDER BY count DESC"
+			$wpdb->prepare(
+				"SELECT
+					CASE
+						WHEN difficulty_score <= 30 THEN 'easy'
+						WHEN difficulty_score <= 60 THEN 'medium'
+						ELSE 'hard'
+					END as difficulty_range,
+					COUNT(*) as count
+				FROM %i GROUP BY difficulty_range ORDER BY count DESC",
+				$kw_table
+			)
 		);
 
 		return new \WP_REST_Response( array(

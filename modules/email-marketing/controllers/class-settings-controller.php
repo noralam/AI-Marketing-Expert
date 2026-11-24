@@ -28,7 +28,14 @@ class SettingsController {
 			return new \WP_REST_Response( array() );
 		}
 
-		$tags = $wpdb->get_results( "SELECT t.*, COUNT(sp.id) AS subscribers_count FROM {$p}aime_tags t LEFT JOIN {$p}aime_subscriber_pivot sp ON sp.object_id = t.id AND sp.object_type = 'tag' GROUP BY t.id ORDER BY t.title ASC" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$tags = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT t.*, COUNT(sp.id) AS subscribers_count FROM %i t LEFT JOIN %i sp ON sp.object_id = t.id AND sp.object_type = %s GROUP BY t.id ORDER BY t.title ASC',
+				$p . 'aime_tags',
+				$p . 'aime_subscriber_pivot',
+				'tag'
+			)
+		);
 
 		return new \WP_REST_Response( $tags ?: array() );
 	}
@@ -110,7 +117,14 @@ class SettingsController {
 			return new \WP_REST_Response( array() );
 		}
 
-		$lists = $wpdb->get_results( "SELECT l.*, COUNT(sp.id) AS subscribers_count FROM {$p}aime_lists l LEFT JOIN {$p}aime_subscriber_pivot sp ON sp.object_id = l.id AND sp.object_type = 'list' GROUP BY l.id ORDER BY l.title ASC" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$lists = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT l.*, COUNT(sp.id) AS subscribers_count FROM %i l LEFT JOIN %i sp ON sp.object_id = l.id AND sp.object_type = %s GROUP BY l.id ORDER BY l.title ASC',
+				$p . 'aime_lists',
+				$p . 'aime_subscriber_pivot',
+				'list'
+			)
+		);
 
 		return new \WP_REST_Response( $lists ?: array() );
 	}

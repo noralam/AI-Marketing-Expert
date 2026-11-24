@@ -241,8 +241,8 @@ class CampaignController {
 		$p = $wpdb->prefix;
 
 		$campaigns_used = $this->get_monthly_send_count();
-		$scheduled_used = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_campaigns WHERE status = 'scheduled'" );
-		$funnels_used   = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_funnels" );
+		$scheduled_used = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s', $p . 'aime_campaigns', 'scheduled' ) );
+		$funnels_used   = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $p . 'aime_funnels' ) );
 
 		$block = static function ( int $used ): array {
 			return array(
@@ -789,9 +789,7 @@ class CampaignController {
 		}
 
 		$query = "SELECT COUNT(DISTINCT s.id) FROM {$p}aime_subscribers s {$joins} WHERE " . implode( ' AND ', $conditions );
-		$query = $wpdb->prepare( $query, ...$args ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-
-		$total  = (int) $wpdb->get_var( $query ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$total = ! empty( $args ) ? (int) $wpdb->get_var( $wpdb->prepare( $query, ...$args ) ) : (int) $wpdb->get_var( $query );
 		$offset = isset( $settings['audience_offset'] ) ? max( 0, (int) $settings['audience_offset'] ) : 0;
 		$limit  = isset( $settings['audience_limit'] ) ? max( 0, (int) $settings['audience_limit'] ) : 0;
 

@@ -1,53 +1,28 @@
-# .distignore — files excluded from the distributable plugin package.
-# Used by `wp dist-archive` and mirrored by the `files` allowlist in package.json.
-
-# VCS / editor / MCP
 .git
 .gitignore
-.claude
-.impeccable
-.playwright-mcp
+.github
 .distignore
 .DS_Store
 Thumbs.db
-graphify-out
-
-# Dependencies & tools
 node_modules
-tools
-scripts
-
-# Separately-deployed OAuth proxy service & chrome extension
-oauth-proxy
-chrome-extension
-
-# Creative productions, videos & marketing
-plugin-videos
-FINAL_VIDEO_OUTPUT
-ads-plan
-landing-page
-data
-cookies
 *.log
-*.mp4
-*.mov
-*.webm
-*.avi
-*.mp3
-*.wav
-
-# Development docs, PRDs & review notes
-docs
-tests
-md files
-next-update
-README.md
-AI_workflow_Automation_PRD.md
-B2B-Problem-and-Solve.md
-master_issue.md
-wordpress_closure_notice_remove.md
-IMPROVEMENTS.md
-issues.md
-suggestion.md
-test.md
-audit.md
+firebase-debug.log
+npm-debug.log*
+.env
+.vscode
+.idea
+second_review_issue.md
+t3_review_issue.md
+wordpress_closure_notice_remove_new.md
+ads-plan/
+plugin-videos/
+FINAL_VIDEO_OUTPUT/
+landing-page/
+oauth-proxy/
+chrome-extension/
+docs/
+tools/
+scripts/
+graphify-out/
+md files/
+scratch/

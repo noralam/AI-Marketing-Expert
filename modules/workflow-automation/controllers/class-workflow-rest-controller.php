@@ -273,11 +273,22 @@ class WorkflowRestController {
 
 	/**
 	 * Permission callback for inbound webhook token verification.
+	 * Enforces IP rate limiting BEFORE token validation to prevent brute-forcing.
 	 *
 	 * @param \WP_REST_Request $req REST Request.
 	 * @return bool|\WP_Error
 	 */
 	public function webhook_token_permission( \WP_REST_Request $req ): bool|\WP_Error {
+		// 1. Rate-limit by IP BEFORE checking the token (blocks brute-force guesses).
+		if ( ! aime_check_ip_rate_limit( 'workflow_webhook', 60, MINUTE_IN_SECONDS ) ) {
+			return new \WP_Error(
+				'aime_rate_limited',
+				__( 'Too many requests. Please try again later.', 'ai-marketing-expert' ),
+				array( 'status' => 429 )
+			);
+		}
+
+		// 2. Validate token format and match against active inbound_webhook workflows.
 		$token = sanitize_text_field( (string) $req->get_param( 'token' ) );
 		if ( '' === $token || strlen( $token ) < 8 ) {
 			return new \WP_Error( 'rest_forbidden', __( 'Invalid webhook token.', 'ai-marketing-expert' ), array( 'status' => 401 ) );
@@ -302,17 +313,6 @@ class WorkflowRestController {
 	 * @return \WP_REST_Response
 	 */
 	public function receive_webhook( \WP_REST_Request $req ): \WP_REST_Response {
-		$ip  = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0' ) );
-		$key = 'aime_wh_inbound_' . md5( $ip );
-		$hit = (int) get_transient( $key );
-		if ( $hit >= 60 ) {
-			return new \WP_REST_Response(
-				array( 'message' => __( 'Too many requests. Please try again later.', 'ai-marketing-expert' ) ),
-				429
-			);
-		}
-		set_transient( $key, $hit + 1, MINUTE_IN_SECONDS );
-
 		$token = sanitize_text_field( (string) $req->get_param( 'token' ) );
 		if ( empty( $token ) ) {
 			return new \WP_REST_Response( array( 'message' => 'Token required' ), 400 );

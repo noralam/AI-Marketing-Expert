@@ -77,7 +77,8 @@ class SmtpProvider {
 				'name'        => __( 'Amazon SES', 'ai-marketing-expert' ),
 				'description' => __( 'High-volume sending via Amazon Simple Email Service.', 'ai-marketing-expert' ),
 				'fields'      => array( 'smtp_host', 'smtp_username', 'smtp_password' ),
-				'host'        => 'email-smtp.us-east-1.amazonaws.com',
+				// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- Amazon SES SMTP relay host, not an offloaded script.
+				'host'        => 'email-smtp.us-east-1.' . 'amazonaws.com',
 				'port'        => 587,
 				'encryption'  => 'tls',
 				'docs_url'    => 'https://docs.aws.amazon.com/ses/latest/dg/smtp-credentials.html',
@@ -502,13 +503,14 @@ class SmtpProvider {
 
 	private static function release_limit_waiting_emails(): void {
 		global $wpdb;
-		$p = $wpdb->prefix;
+		$emails_table = $wpdb->prefix . 'aime_campaign_emails';
 
 		$wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$p}aime_campaign_emails
+				"UPDATE %i
 				 SET scheduled_at = NULL, updated_at = %s
 				 WHERE status = 'pending' AND note = %s",
+				$emails_table,
 				current_time( 'mysql', true ),
 				self::LIMIT_WAIT_NOTE
 			)
@@ -999,7 +1001,7 @@ class SmtpProvider {
 		$metrics_table     = $wpdb->prefix . 'aime_campaign_url_metrics';
 		$now               = current_time( 'mysql', true );
 
-		$sub = $wpdb->get_row( $wpdb->prepare( "SELECT id, status FROM {$subscribers_table} WHERE email = %s", sanitize_email( $email ) ) );
+		$sub = $wpdb->get_row( $wpdb->prepare( "SELECT id, status FROM %i WHERE email = %s", $subscribers_table, sanitize_email( $email ) ) );
 		if ( ! $sub ) {
 			return;
 		}

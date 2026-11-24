@@ -20,7 +20,7 @@ class TopicController {
 
 	public function index( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p = $wpdb->prefix;
+		$topic_table = $wpdb->prefix . 'aime_seo_topics';
 
 		$page     = max( 1, (int) $request->get_param( 'page' ) );
 		$per_page = min( 100, max( 1, (int) ( $request->get_param( 'per_page' ) ?: 50 ) ) );
@@ -54,17 +54,20 @@ class TopicController {
 
 		if ( ! empty( $values ) ) {
 			$total = (int) $wpdb->get_var( $wpdb->prepare(
-				"SELECT COUNT(*) FROM {$p}aime_seo_topics WHERE {$where_sql}",
+				"SELECT COUNT(*) FROM %i WHERE {$where_sql}",
+				$topic_table,
 				...$values
 			) );
 			$items = $wpdb->get_results( $wpdb->prepare(
-				"SELECT * FROM {$p}aime_seo_topics WHERE {$where_sql} ORDER BY priority ASC, created_at DESC LIMIT %d OFFSET %d",
+				"SELECT * FROM %i WHERE {$where_sql} ORDER BY priority ASC, created_at DESC LIMIT %d OFFSET %d",
+				$topic_table,
 				...array_merge( $values, array( $per_page, $offset ) )
 			) );
 		} else {
-			$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_seo_topics" );
+			$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i", $topic_table ) );
 			$items = $wpdb->get_results( $wpdb->prepare(
-				"SELECT * FROM {$p}aime_seo_topics ORDER BY priority ASC, created_at DESC LIMIT %d OFFSET %d",
+				"SELECT * FROM %i ORDER BY priority ASC, created_at DESC LIMIT %d OFFSET %d",
+				$topic_table,
 				$per_page,
 				$offset
 			) );
@@ -104,7 +107,8 @@ class TopicController {
 			), 400 );
 		}
 
-		$wpdb->insert( "{$p}aime_seo_topics", $data );
+		$topic_table = $wpdb->prefix . 'aime_seo_topics';
+		$wpdb->insert( $topic_table, $data );
 		$id = $wpdb->insert_id;
 
 		if ( ! $id ) {
@@ -115,7 +119,8 @@ class TopicController {
 		}
 
 		$topic = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_seo_topics WHERE id = %d",
+			"SELECT * FROM %i WHERE id = %d",
+			$topic_table,
 			$id
 		) );
 
@@ -124,11 +129,13 @@ class TopicController {
 
 	public function show( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = (int) $request->get_param( 'id' );
+		$topic_table = $wpdb->prefix . 'aime_seo_topics';
+		$link_table  = $wpdb->prefix . 'aime_seo_topic_links';
+		$id          = (int) $request->get_param( 'id' );
 
 		$topic = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_seo_topics WHERE id = %d",
+			"SELECT * FROM %i WHERE id = %d",
+			$topic_table,
 			$id
 		) );
 
@@ -141,13 +148,15 @@ class TopicController {
 
 		// Fetch child topics.
 		$children = $wpdb->get_results( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_seo_topics WHERE parent_id = %d ORDER BY priority ASC",
+			"SELECT * FROM %i WHERE parent_id = %d ORDER BY priority ASC",
+			$topic_table,
 			$id
 		) );
 
 		// Fetch links.
 		$links = $wpdb->get_results( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_seo_topic_links WHERE source_topic_id = %d OR target_topic_id = %d",
+			"SELECT * FROM %i WHERE source_topic_id = %d OR target_topic_id = %d",
+			$link_table,
 			$id,
 			$id
 		) );
@@ -162,11 +171,12 @@ class TopicController {
 
 	public function update( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = (int) $request->get_param( 'id' );
+		$topic_table = $wpdb->prefix . 'aime_seo_topics';
+		$id          = (int) $request->get_param( 'id' );
 
 		$exists = $wpdb->get_var( $wpdb->prepare(
-			"SELECT id FROM {$p}aime_seo_topics WHERE id = %d",
+			"SELECT id FROM %i WHERE id = %d",
+			$topic_table,
 			$id
 		) );
 
@@ -207,10 +217,11 @@ class TopicController {
 			$data['content_brief'] = wp_kses_post( $brief );
 		}
 
-		$wpdb->update( "{$p}aime_seo_topics", $data, array( 'id' => $id ) );
+		$wpdb->update( $topic_table, $data, array( 'id' => $id ) );
 
 		$topic = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_seo_topics WHERE id = %d",
+			"SELECT * FROM %i WHERE id = %d",
+			$topic_table,
 			$id
 		) );
 
@@ -219,10 +230,11 @@ class TopicController {
 
 	public function destroy( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = (int) $request->get_param( 'id' );
+		$topic_table = $wpdb->prefix . 'aime_seo_topics';
+		$link_table  = $wpdb->prefix . 'aime_seo_topic_links';
+		$id          = (int) $request->get_param( 'id' );
 
-		$deleted = $wpdb->delete( "{$p}aime_seo_topics", array( 'id' => $id ) );
+		$deleted = $wpdb->delete( $topic_table, array( 'id' => $id ) );
 
 		if ( ! $deleted ) {
 			return new \WP_REST_Response( array(
@@ -233,7 +245,8 @@ class TopicController {
 
 		// Clean up links.
 		$wpdb->query( $wpdb->prepare(
-			"DELETE FROM {$p}aime_seo_topic_links WHERE source_topic_id = %d OR target_topic_id = %d",
+			"DELETE FROM %i WHERE source_topic_id = %d OR target_topic_id = %d",
+			$link_table,
 			$id,
 			$id
 		) );
@@ -279,20 +292,21 @@ class TopicController {
 
 	public function get_links( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p = $wpdb->prefix;
-
-		$topic_id = absint( $request->get_param( 'topic_id' ) );
+		$link_table = $wpdb->prefix . 'aime_seo_topic_links';
+		$topic_id   = absint( $request->get_param( 'topic_id' ) );
 
 		if ( $topic_id ) {
 			$links = $wpdb->get_results( $wpdb->prepare(
-				"SELECT * FROM {$p}aime_seo_topic_links WHERE source_topic_id = %d OR target_topic_id = %d ORDER BY created_at DESC",
+				"SELECT * FROM %i WHERE source_topic_id = %d OR target_topic_id = %d ORDER BY created_at DESC",
+				$link_table,
 				$topic_id,
 				$topic_id
 			) );
 		} else {
-			$links = $wpdb->get_results(
-				"SELECT * FROM {$p}aime_seo_topic_links ORDER BY created_at DESC LIMIT 200"
-			);
+			$links = $wpdb->get_results( $wpdb->prepare(
+				"SELECT * FROM %i ORDER BY created_at DESC LIMIT 200",
+				$link_table
+			) );
 		}
 
 		return new \WP_REST_Response( array( 'items' => $links ) );
@@ -300,7 +314,7 @@ class TopicController {
 
 	public function store_link( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p = $wpdb->prefix;
+		$link_table = $wpdb->prefix . 'aime_seo_topic_links';
 
 		$data = array(
 			'source_topic_id' => absint( $request->get_param( 'source_topic_id' ) ),
@@ -317,12 +331,13 @@ class TopicController {
 			), 400 );
 		}
 
-		$wpdb->insert( "{$p}aime_seo_topic_links", $data );
+		$wpdb->insert( $link_table, $data );
 
 		return new \WP_REST_Response( array(
 			'success' => true,
 			'data'    => $wpdb->get_row( $wpdb->prepare(
-				"SELECT * FROM {$p}aime_seo_topic_links WHERE id = %d",
+				"SELECT * FROM %i WHERE id = %d",
+				$link_table,
 				$wpdb->insert_id
 			) ),
 		), 201 );
@@ -330,10 +345,9 @@ class TopicController {
 
 	public function destroy_link( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
 		$id = (int) $request->get_param( 'id' );
 
-		$deleted = $wpdb->delete( "{$p}aime_seo_topic_links", array( 'id' => $id ) );
+		$deleted = $wpdb->delete( $wpdb->prefix . 'aime_seo_topic_links', array( 'id' => $id ) );
 
 		if ( ! $deleted ) {
 			return new \WP_REST_Response( array(

@@ -29,7 +29,6 @@ class AccountController {
 		// Auto-heal: Ensure table exists if missing
 		$table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $accounts_table ) );
 		if ( ! $table_exists ) {
-			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 			$mod = new SocialMediaModule();
 			$mod->create_tables( $wpdb->get_charset_collate() );
 		}
@@ -484,7 +483,6 @@ class AccountController {
 		// Auto-heal: Ensure table exists before inserting
 		$table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $accounts_table ) );
 		if ( ! $table_exists ) {
-			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 			$mod = new SocialMediaModule();
 			$mod->create_tables( $wpdb->get_charset_collate() );
 		}

@@ -4,7 +4,7 @@ Tags: email marketing, lead finder, ai marketing, b2b leads, ai chatbot
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.2.10
+Stable tag: 1.2.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -340,7 +340,7 @@ This plugin connects to external third-party services to deliver AI generation, 
   - **Postmark**: [Terms](https://postmarkapp.com/terms-of-service) | [Privacy](https://postmarkapp.com/privacy-policy)
   - **Resend**: [Terms](https://resend.com/legal/terms-of-service) | [Privacy](https://resend.com/legal/privacy-policy)
   - **SendLayer**: [Terms](https://sendlayer.com/terms-of-service/) | [Privacy](https://sendlayer.com/privacy-policy)
-  - **SMTP.com**: [Terms](https://www.smtp.com/legal/terms-of-service/) | [Privacy](https://www.smtp.com/legal/privacy-policy/)
+  - **SMTP.com**: [Terms](https://www.smtp.com/policies/terms-and-conditions/) | [Privacy](https://www.smtp.com/policies/privacy-policy/)
   - **Google Gmail SMTP**: [Terms](https://policies.google.com/terms) | [Privacy](https://policies.google.com/privacy)
   - **Microsoft Outlook / 365 SMTP**: [Terms](https://www.microsoft.com/en-us/servicesagreement) | [Privacy](https://privacy.microsoft.com/en-us/privacystatement)
 
@@ -367,6 +367,16 @@ AI Marketing Expert connects to external services only when configured by an adm
 8. Subscriber management with segmentation
 
 == Changelog ==
+
+= 1.2.12 =
+* Security: Enforced IP rate limiting prior to token authentication in workflow inbound webhook, email status webhook, and external cron permission callbacks to prevent token brute-forcing.
+
+= 1.2.11 =
+* Security: Hardened WooCommerce cart recovery links with HMAC signature verification and an interactive confirmation screen to prevent unauthorized cart manipulation.
+* Security: Parameterized and converted all dynamic SQL queries across the plugin codebase to use wpdb::prepare() with %i table identifier placeholders.
+* Security: Bounded email tracking rate-limiting transients to prevent unbounded transient creation and database bloat.
+* Security: Cleaned development logs, added .distignore, and removed unnecessary internal core file inclusions.
+* Improved: Fixed external documentation and terms service links.
 
 = 1.2.10 =
 * Security: Hardened REST API routes (`/system/cron-runner`, `/email/webhook/subscribe`, `/workflow-automation/webhook`) with strict authentication and token-based permission callbacks.
@@ -515,6 +525,15 @@ AI Marketing Expert connects to external services only when configured by an adm
 * React-based unified admin dashboard
 
 == Upgrade Notice ==
+
+= 1.2.12 =
+Security release. Enforces IP rate limiting prior to token authentication in inbound webhook and external cron permission callbacks to prevent token brute-forcing. Immediate upgrade is recommended.
+
+= 1.2.11 =
+Critical security and stability release. Hardens cart recovery links with HMAC verification, implements comprehensive SQL query preparation across all modules, and bounds tracking transients. Immediate upgrade is strongly recommended.
+
+= 1.2.10 =
+Major compliance and security update. Hardened REST API routes, updated external service documentation, removed all usage limits, and verified 100% adherence to WordPress.org guidelines.
 
 = 1.2.9 =
 Important security update and enhancements for social media connections. Upgrading is strongly recommended for all users.

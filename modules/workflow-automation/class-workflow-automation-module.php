@@ -239,7 +239,7 @@ class WorkflowAutomationModule extends Module {
 							array( 'value' => 0, 'label' => __( 'None (or workflow default)', 'ai-marketing-expert' ) ),
 						);
 						if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) ) {
-							$voices = $wpdb->get_results( "SELECT id, name FROM {$table} ORDER BY name ASC" );
+							$voices = $wpdb->get_results( $wpdb->prepare( "SELECT id, name FROM %i ORDER BY name ASC", $table ) );
 							if ( ! empty( $voices ) ) {
 								foreach ( $voices as $v ) {
 									$options[] = array( 'value' => (int) $v->id, 'label' => $v->name );
@@ -262,7 +262,7 @@ class WorkflowAutomationModule extends Module {
 							array( 'value' => 0, 'label' => __( 'None (Standard)', 'ai-marketing-expert' ) ),
 						);
 						if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) ) {
-							$presets = $wpdb->get_results( "SELECT id, name FROM {$table} ORDER BY name ASC" );
+							$presets = $wpdb->get_results( $wpdb->prepare( "SELECT id, name FROM %i ORDER BY name ASC", $table ) );
 							if ( ! empty( $presets ) ) {
 								foreach ( $presets as $p ) {
 									$options[] = array( 'value' => (int) $p->id, 'label' => $p->name );
@@ -428,7 +428,7 @@ class WorkflowAutomationModule extends Module {
 						if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
 							return array();
 						}
-						$rows    = $wpdb->get_results( "SELECT id, title FROM {$table} ORDER BY title ASC" );
+						$rows    = $wpdb->get_results( $wpdb->prepare( "SELECT id, title FROM %i ORDER BY title ASC", $table ) );
 						$options = array();
 						foreach ( (array) $rows as $row ) {
 							$options[] = array(
@@ -490,7 +490,7 @@ class WorkflowAutomationModule extends Module {
 						if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
 							return array();
 						}
-						$rows    = $wpdb->get_results( "SELECT id, name, platform FROM {$table} WHERE status = 'connected' ORDER BY name ASC" );
+						$rows    = $wpdb->get_results( $wpdb->prepare( "SELECT id, name, platform FROM %i WHERE status = 'connected' ORDER BY name ASC", $table ) );
 						$options = array();
 						foreach ( (array) $rows as $row ) {
 							$options[] = array(
@@ -1238,8 +1238,6 @@ class WorkflowAutomationModule extends Module {
 			return;
 		}
 
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-
 		global $wpdb;
 		$this->create_tables( $wpdb->get_charset_collate() );
 
@@ -1257,13 +1255,14 @@ class WorkflowAutomationModule extends Module {
 	 */
 	private function migrate_to_v2(): void {
 		global $wpdb;
-		$p = $wpdb->prefix;
+		$steps_table = $wpdb->prefix . 'aime_workflow_steps';
 
-		$workflow_ids = $wpdb->get_col( "SELECT DISTINCT workflow_id FROM {$p}aime_workflow_steps WHERE step_key = ''" );
+		$workflow_ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT workflow_id FROM %i WHERE step_key = ''", $steps_table ) );
 
 		foreach ( $workflow_ids as $workflow_id ) {
 			$steps = $wpdb->get_results( $wpdb->prepare(
-				"SELECT id, step_order FROM {$p}aime_workflow_steps WHERE workflow_id = %d ORDER BY step_order ASC, id ASC",
+				"SELECT id, step_order FROM %i WHERE workflow_id = %d ORDER BY step_order ASC, id ASC",
+				$steps_table,
 				$workflow_id
 			) );
 
@@ -1289,6 +1288,10 @@ class WorkflowAutomationModule extends Module {
 	public function create_tables( string $charset_collate ): void {
 		global $wpdb;
 		$p = $wpdb->prefix;
+
+		if ( ! function_exists( 'dbDelta' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		}
 
 		dbDelta( "CREATE TABLE {$p}aime_workflows (
 			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -1414,7 +1417,7 @@ class WorkflowAutomationModule extends Module {
 		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
 			return array();
 		}
-		$rows    = $wpdb->get_results( "SELECT id, title FROM {$table} ORDER BY title ASC" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows    = $wpdb->get_results( $wpdb->prepare( "SELECT id, title FROM %i ORDER BY title ASC", $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.NoCaching
 		$options = array();
 		foreach ( (array) $rows as $row ) {
 			$options[] = array(
@@ -1439,13 +1442,16 @@ class WorkflowAutomationModule extends Module {
 			);
 		}
 
+		$wf_table = $p . 'aime_workflows';
+		$ex_table = $p . 'aime_workflow_executions';
+
 		return array(
-			'total_workflows'   => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_workflows" ),
-			'active_workflows'  => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$p}aime_workflows WHERE status = %s", 'active' ) ),
-			'runs_last_30_days' => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_workflow_executions WHERE started_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)" ),
-			'runs_this_month'   => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$p}aime_workflow_executions WHERE status != 'skipped' AND started_at >= %s", gmdate( 'Y-m-01 00:00:00' ) ) ),
+			'total_workflows'   => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i", $wf_table ) ),
+			'active_workflows'  => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = %s", $wf_table, 'active' ) ),
+			'runs_last_30_days' => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE started_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)", $ex_table ) ),
+			'runs_this_month'   => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status != 'skipped' AND started_at >= %s", $ex_table, gmdate( 'Y-m-01 00:00:00' ) ) ),
 			'runs_monthly_limit' => null,
-			'next_run_at'       => $wpdb->get_var( $wpdb->prepare( "SELECT MIN(next_run_at) FROM {$p}aime_workflows WHERE status = %s AND next_run_at IS NOT NULL", 'active' ) ),
+			'next_run_at'       => $wpdb->get_var( $wpdb->prepare( "SELECT MIN(next_run_at) FROM %i WHERE status = %s AND next_run_at IS NOT NULL", $wf_table, 'active' ) ),
 		);
 	}
 }

@@ -108,12 +108,21 @@ class EmailRestController {
 	 * @return bool|\WP_Error
 	 */
 	public function webhook_status_permission( \WP_REST_Request $request ): bool|\WP_Error {
-		// 1. Valid API key.
+		// 1. Rate-limit by IP BEFORE checking credentials to prevent brute-forcing.
+		if ( ! aime_check_ip_rate_limit( 'status_webhook', 120, MINUTE_IN_SECONDS ) ) {
+			return new \WP_Error(
+				'aime_rate_limited',
+				__( 'Too many requests. Please try again later.', 'ai-marketing-expert' ),
+				array( 'status' => 429 )
+			);
+		}
+
+		// 2. Valid API key.
 		if ( \WPSpace\AiMarketingExpert\RestApi::validate_api_key( $request ) ) {
 			return true;
 		}
 
-		// 2. Secret token check.
+		// 3. Secret token check.
 		$token          = sanitize_text_field( $request->get_param( 'token' ) ?: ( $request->get_header( 'x-webhook-token' ) ?: ( $request->get_header( 'x-aime-webhook-token' ) ?: '' ) ) );
 		$settings       = get_option( 'aime_settings', array() );
 		$expected_token = (string) ( $settings['webhook_secret_token'] ?? ( get_option( 'aime_webhook_token' ) ?: get_option( 'aime_cron_secret_token', '' ) ) );

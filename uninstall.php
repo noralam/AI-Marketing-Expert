@@ -29,14 +29,15 @@ if ( $delete_data ) {
 	);
 
 	foreach ( $tables as $table ) {
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names come from SHOW TABLES with the plugin prefix.
-		$wpdb->query( "DROP TABLE IF EXISTS `{$table}`" );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- Table names come from SHOW TABLES with the plugin prefix.
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) );
 	}
 
 	// Delete all options.
 	$wpdb->query(
 		$wpdb->prepare(
-			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
+			'DELETE FROM %i WHERE option_name LIKE %s',
+			$wpdb->options,
 			$wpdb->esc_like( 'aime_' ) . '%'
 		)
 	);
@@ -44,7 +45,8 @@ if ( $delete_data ) {
 	// Delete all transients.
 	$wpdb->query(
 		$wpdb->prepare(
-			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s",
+			'DELETE FROM %i WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s',
+			$wpdb->options,
 			$wpdb->esc_like( '_transient_aime_' ) . '%',
 			$wpdb->esc_like( '_transient_timeout_aime_' ) . '%',
 			$wpdb->esc_like( '_site_transient_aime_' ) . '%',

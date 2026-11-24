@@ -114,19 +114,18 @@ class ArticleController {
 		}
 
 		// Count.
-		$count_sql = "SELECT COUNT(*) FROM {$p}aime_content_articles {$where}";
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		$total = (int) ( $args ? $wpdb->get_var( $wpdb->prepare( $count_sql, ...$args ) ) : $wpdb->get_var( $count_sql ) );
+		$articles_table = $p . 'aime_content_articles';
+		$count_sql      = "SELECT COUNT(*) FROM {$articles_table} {$where}";
+		$total          = (int) ( $args ? $wpdb->get_var( $wpdb->prepare( $count_sql, ...$args ) ) : $wpdb->get_var( $count_sql ) );
 
 		// Fetch.
 		$query = "SELECT id, title, slug, status, topic, tone, word_count_target, actual_word_count, language, post_type,
 					seo_score, readability_score, wp_post_id, preset_id, created_at, updated_at, scheduled_publish_at, published_at
-				  FROM {$p}aime_content_articles {$where}
+				  FROM {$articles_table} {$where}
 				  ORDER BY created_at DESC LIMIT %d OFFSET %d";
 		$args[] = $per_page;
 		$args[] = $offset;
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		$items = $wpdb->get_results( $wpdb->prepare( $query, ...$args ) );
 
 		$response = array(
@@ -288,7 +287,7 @@ class ArticleController {
 		$cache_key = self::build_cache_key( 'exists', array( 'id' => $id ) );
 		$existing  = wp_cache_get( $cache_key, self::CACHE_GROUP );
 		if ( false === $existing ) {
-			$existing = (bool) $wpdb->get_row( $wpdb->prepare( "SELECT id FROM {$p}aime_content_articles WHERE id = %d", $id ) );
+			$existing = (bool) $wpdb->get_row( $wpdb->prepare( 'SELECT id FROM %i WHERE id = %d', $p . 'aime_content_articles', $id ) );
 			wp_cache_set( $cache_key, $existing, self::CACHE_GROUP, self::CACHE_TTL );
 		}
 
@@ -411,7 +410,7 @@ class ArticleController {
 		$cache_key = self::build_cache_key( 'delete_target', array( 'id' => $id ) );
 		$article   = wp_cache_get( $cache_key, self::CACHE_GROUP );
 		if ( false === $article ) {
-			$article = $wpdb->get_row( $wpdb->prepare( "SELECT id, wp_post_id FROM {$p}aime_content_articles WHERE id = %d", $id ) );
+			$article = $wpdb->get_row( $wpdb->prepare( 'SELECT id, wp_post_id FROM %i WHERE id = %d', $p . 'aime_content_articles', $id ) );
 			wp_cache_set( $cache_key, $article ?: null, self::CACHE_GROUP, self::CACHE_TTL );
 		}
 
@@ -497,7 +496,7 @@ class ArticleController {
 		$cache_key = self::build_cache_key( 'duplicate_source', array( 'id' => $id ) );
 		$original  = wp_cache_get( $cache_key, self::CACHE_GROUP );
 		if ( false === $original ) {
-			$original = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$p}aime_content_articles WHERE id = %d", $id ), ARRAY_A );
+			$original = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $p . 'aime_content_articles', $id ), ARRAY_A );
 			wp_cache_set( $cache_key, $original ?: null, self::CACHE_GROUP, self::CACHE_TTL );
 		}
 
@@ -536,13 +535,13 @@ class ArticleController {
 
 		$count = 0;
 		if ( 'delete' === $action ) {
-			$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-			$wp_post_ids = $wpdb->get_col( $wpdb->prepare( "SELECT wp_post_id FROM {$p}aime_content_articles WHERE id IN ($placeholders) AND wp_post_id IS NOT NULL", ...$ids ) );
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-			$wpdb->query( $wpdb->prepare( "DELETE FROM {$p}aime_content_articles WHERE id IN ($placeholders)", ...$ids ) );
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-			$wpdb->query( $wpdb->prepare( "DELETE FROM {$p}aime_content_history WHERE article_id IN ($placeholders)", ...$ids ) );
+			$articles_table = $p . 'aime_content_articles';
+			$history_table  = $p . 'aime_content_history';
+			$placeholders   = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+
+			$wp_post_ids = $wpdb->get_col( $wpdb->prepare( "SELECT wp_post_id FROM %i WHERE id IN ($placeholders) AND wp_post_id IS NOT NULL", $articles_table, ...$ids ) );
+			$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE id IN ($placeholders)", $articles_table, ...$ids ) );
+			$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE article_id IN ($placeholders)", $history_table, ...$ids ) );
 
 			// Mirror single-article destroy(): removing the article also removes
 			// the live WordPress post, otherwise bulk delete orphans it.

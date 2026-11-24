@@ -260,10 +260,11 @@ class BotController {
 
 	public function duplicate( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = absint( $request->get_param( 'id' ) );
+		$bots_table      = $wpdb->prefix . 'aime_chatbot_bots';
+		$knowledge_table = $wpdb->prefix . 'aime_chatbot_knowledge';
+		$id              = absint( $request->get_param( 'id' ) );
 
-		$original = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$p}aime_chatbot_bots WHERE id = %d", $id ), ARRAY_A );
+		$original = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE id = %d", $bots_table, $id ), ARRAY_A );
 		if ( ! $original ) {
 			return new \WP_REST_Response( array( 'message' => __( 'Bot not found.', 'ai-marketing-expert' ) ), 404 );
 		}
@@ -275,12 +276,13 @@ class BotController {
 		$original['created_at'] = $now;
 		$original['updated_at'] = $now;
 
-		$wpdb->insert( "{$p}aime_chatbot_bots", $original );
+		$wpdb->insert( $bots_table, $original );
 		$new_id = (int) $wpdb->insert_id;
 
 		// Duplicate knowledge.
 		$knowledge_items = $wpdb->get_results( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_chatbot_knowledge WHERE bot_id = %d",
+			"SELECT * FROM %i WHERE bot_id = %d",
+			$knowledge_table,
 			$id
 		), ARRAY_A );
 
@@ -289,7 +291,7 @@ class BotController {
 			$item['bot_id']     = $new_id;
 			$item['created_at'] = $now;
 			$item['updated_at'] = $now;
-			$wpdb->insert( "{$p}aime_chatbot_knowledge", $item );
+			$wpdb->insert( $knowledge_table, $item );
 		}
 
 		return new \WP_REST_Response( array(

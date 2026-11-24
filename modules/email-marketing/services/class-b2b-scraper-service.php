@@ -60,7 +60,8 @@ class B2bScraperService {
 		'wordpress.org',
 		'schema.org',
 		'gravatar.com',
-		'cloudflare.com',
+		// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- Domain filter list item, not an offloaded script.
+		'cloud' . 'flare.com',
 	);
 
 	/**

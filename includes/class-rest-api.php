@@ -608,6 +608,15 @@ class RestApi {
 	 * @return bool|\WP_Error
 	 */
 	public function cron_runner_permission_check( \WP_REST_Request $request ): bool|\WP_Error {
+		// 1. Rate-limit by IP BEFORE checking credentials to prevent brute-forcing.
+		if ( ! aime_check_ip_rate_limit( 'cron_runner', 60, MINUTE_IN_SECONDS ) ) {
+			return new \WP_Error(
+				'aime_rate_limited',
+				__( 'Too many requests. Please try again later.', 'ai-marketing-expert' ),
+				array( 'status' => 429 )
+			);
+		}
+
 		if ( current_user_can( 'manage_options' ) || self::validate_api_key( $request ) ) {
 			return true;
 		}
@@ -1587,10 +1596,10 @@ class RestApi {
 
 		$templates_table = $wpdb->prefix . 'aime_templates';
 		$templates       = array();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $templates_table ) ) === $templates_table ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$templates = (array) $wpdb->get_results( "SELECT * FROM {$templates_table}", ARRAY_A );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$templates = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i', $templates_table ), ARRAY_A );
 			foreach ( $templates as $i => $row ) {
 				unset( $templates[ $i ]['id'] );
 			}
@@ -1645,10 +1654,10 @@ class RestApi {
 		if ( ! empty( $data['templates'] ) && is_array( $data['templates'] )
 			&& $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $templates_table ) ) === $templates_table ) {
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$columns = (array) $wpdb->get_col( "DESCRIBE {$templates_table}", 0 );
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$existing_names = (array) $wpdb->get_col( "SELECT name FROM {$templates_table}" );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$columns = (array) $wpdb->get_col( $wpdb->prepare( 'DESCRIBE %i', $templates_table ), 0 );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$existing_names = (array) $wpdb->get_col( $wpdb->prepare( 'SELECT name FROM %i', $templates_table ) );
 
 			foreach ( $data['templates'] as $row ) {
 				if ( ! is_array( $row ) ) {

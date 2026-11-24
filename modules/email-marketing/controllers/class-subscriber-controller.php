@@ -230,22 +230,36 @@ class SubscriberController {
 		$exclude_ids = array();
 		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 		if ( ! empty( $exclude_list_ids ) ) {
-			$list_query  = $wpdb->prepare(
-				'SELECT subscriber_id FROM %i WHERE object_type = %s AND object_id IN (' . $this->get_int_placeholders( $exclude_list_ids ) . ')',
-				$pivot_table,
-				'list',
-				...$exclude_list_ids
+			$exclude_ids = array_merge(
+				$exclude_ids,
+				array_map(
+					'absint',
+					$wpdb->get_col(
+						$wpdb->prepare(
+							'SELECT subscriber_id FROM %i WHERE object_type = %s AND object_id IN (' . $this->get_int_placeholders( $exclude_list_ids ) . ')',
+							$pivot_table,
+							'list',
+							...$exclude_list_ids
+						)
+					)
+				)
 			);
-			$exclude_ids = array_merge( $exclude_ids, array_map( 'absint', $wpdb->get_col( $list_query ) ) );
 		}
 		if ( ! empty( $exclude_tag_ids ) ) {
-			$tag_query   = $wpdb->prepare(
-				'SELECT subscriber_id FROM %i WHERE object_type = %s AND object_id IN (' . $this->get_int_placeholders( $exclude_tag_ids ) . ')',
-				$pivot_table,
-				'tag',
-				...$exclude_tag_ids
+			$exclude_ids = array_merge(
+				$exclude_ids,
+				array_map(
+					'absint',
+					$wpdb->get_col(
+						$wpdb->prepare(
+							'SELECT subscriber_id FROM %i WHERE object_type = %s AND object_id IN (' . $this->get_int_placeholders( $exclude_tag_ids ) . ')',
+							$pivot_table,
+							'tag',
+							...$exclude_tag_ids
+						)
+					)
+				)
 			);
-			$exclude_ids = array_merge( $exclude_ids, array_map( 'absint', $wpdb->get_col( $tag_query ) ) );
 		}
 
 		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
@@ -939,7 +953,14 @@ class SubscriberController {
 
 	private function get_existing_normalized_email_map(): array {
 		global $wpdb;
-		$emails = $wpdb->get_col( "SELECT email FROM {$wpdb->prefix}aime_subscribers WHERE email LIKE '%@gmail.com' OR email LIKE '%@googlemail.com'" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$emails = $wpdb->get_col(
+			$wpdb->prepare(
+				'SELECT email FROM %i WHERE email LIKE %s OR email LIKE %s',
+				$wpdb->prefix . 'aime_subscribers',
+				'%@gmail.com',
+				'%@googlemail.com'
+			)
+		);
 		$map    = array();
 
 		foreach ( $emails as $email ) {
@@ -1032,15 +1053,15 @@ class SubscriberController {
 		$safe_ids = array_map( 'absint', $ids );
 
 		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
-		$pivots_sql = $wpdb->prepare(
-			'SELECT sp.subscriber_id, sp.object_id, sp.object_type, COALESCE(t.title, l.title) AS title FROM %i sp LEFT JOIN %i t ON sp.object_type = \'tag\' AND t.id = sp.object_id LEFT JOIN %i l ON sp.object_type = \'list\' AND l.id = sp.object_id WHERE sp.subscriber_id IN (' . $this->get_int_placeholders( $safe_ids ) . ')',
-			$pivot_table,
-			$tags_table,
-			$lists_table,
-			...$safe_ids
+		$pivots = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT sp.subscriber_id, sp.object_id, sp.object_type, COALESCE(t.title, l.title) AS title FROM %i sp LEFT JOIN %i t ON sp.object_type = \'tag\' AND t.id = sp.object_id LEFT JOIN %i l ON sp.object_type = \'list\' AND l.id = sp.object_id WHERE sp.subscriber_id IN (' . $this->get_int_placeholders( $safe_ids ) . ')',
+				$pivot_table,
+				$tags_table,
+				$lists_table,
+				...$safe_ids
+			)
 		);
-
-		$pivots = $wpdb->get_results( $pivots_sql );
 		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
 		$map = array();
@@ -1917,7 +1938,7 @@ class SubscriberController {
 
 		global $wpdb;
 		$subscribers_table = $wpdb->prefix . 'aime_subscribers';
-		$total_bounced     = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(id) FROM {$subscribers_table} WHERE status = %s", 'bounced' ) );
+		$total_bounced     = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(id) FROM %i WHERE status = %s', $subscribers_table, 'bounced' ) );
 
 		return new \WP_REST_Response( array(
 			'preflight_mx_check'     => (bool) get_option( 'aime_preflight_mx_check', true ),
@@ -2188,7 +2209,7 @@ class SubscriberController {
 			$title      = sanitize_text_field( $lead['title'] ?? '' );
 			$website    = esc_url_raw( $lead['website'] ?? '' );
 
-			$existing = $wpdb->get_row( $wpdb->prepare( "SELECT id, status FROM {$subscribers_table} WHERE email = %s", $email ) );
+			$existing = $wpdb->get_row( $wpdb->prepare( 'SELECT id, status FROM %i WHERE email = %s', $subscribers_table, $email ) );
 			if ( $existing ) {
 				$sub_id      = (int) $existing->id;
 				$update_data = array( 'updated_at' => $now );
@@ -2516,7 +2537,7 @@ class SubscriberController {
 					continue;
 				}
 
-				$existing_id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$subscribers_table} WHERE email = %s", $email ) );
+				$existing_id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE email = %s', $subscribers_table, $email ) );
 				if ( $existing_id > 0 ) {
 					$skipped_duplicates_count++;
 					continue;

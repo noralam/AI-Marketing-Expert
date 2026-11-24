@@ -49,7 +49,7 @@ class FunnelController {
 
 			// Funnel sequences counts.
 			$seq_counts = $wpdb->get_results(
-				$wpdb->prepare( "SELECT funnel_id, COUNT(*) as cnt FROM {$p}aime_funnel_sequences WHERE funnel_id IN ({$id_placeholders}) GROUP BY funnel_id", ...$ids ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->prepare( "SELECT funnel_id, COUNT(*) as cnt FROM %i WHERE funnel_id IN ({$id_placeholders}) GROUP BY funnel_id", $p . 'aime_funnel_sequences', ...$ids ),
 				OBJECT_K
 			);
 
@@ -60,11 +60,12 @@ class FunnelController {
 						COUNT(*) as enrolled,
 						SUM(CASE WHEN status IN ('active', 'waiting') THEN 1 ELSE 0 END) as active,
 						SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed
-					 FROM {$p}aime_funnel_subscribers
+					 FROM %i
 					 WHERE funnel_id IN ({$id_placeholders})
 					 GROUP BY funnel_id",
+					$p . 'aime_funnel_subscribers',
 					...$ids
-				), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				),
 				OBJECT_K
 			);
 
@@ -86,11 +87,11 @@ class FunnelController {
 
 		// Overview totals across all funnels for dashboard cards.
 		$overview = array(
-			'total_automations'     => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_funnels" ),
-			'published_automations' => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_funnels WHERE status = 'published'" ),
-			'total_enrolled'        => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_funnel_subscribers" ),
-			'total_active'          => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_funnel_subscribers WHERE status IN ('active', 'waiting')" ),
-			'total_completed'       => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_funnel_subscribers WHERE status = 'completed'" ),
+			'total_automations'     => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $p . 'aime_funnels' ) ),
+			'published_automations' => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s', $p . 'aime_funnels', 'published' ) ),
+			'total_enrolled'        => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $p . 'aime_funnel_subscribers' ) ),
+			'total_active'          => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status IN (%s, %s)', $p . 'aime_funnel_subscribers', 'active', 'waiting' ) ),
+			'total_completed'       => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s', $p . 'aime_funnel_subscribers', 'completed' ) ),
 		);
 
 		return new \WP_REST_Response( array(
