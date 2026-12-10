@@ -106,6 +106,29 @@ class Admin {
 		$module_pages = $this->get_module_admin_pages();
 
 		foreach ( $module_pages as $module_id => $page ) {
+			$is_registered = null !== $this->modules->get( $module_id );
+
+			// For workflow-automation when the Pro add-on is not installed, show
+			// an informational add-on overview page so users can learn about it
+			// and existing bookmarks never break.
+			if ( ! $is_registered && 'workflow-automation' === $module_id ) {
+				$promo_title = sprintf(
+					'%s <span style="display:inline-block;margin-left:4px;padding:1px 5px;font-size:10px;line-height:1.4;font-weight:600;border-radius:3px;background:#f59e0b;color:#1e1e1e;vertical-align:middle;">%s</span>',
+					esc_html( $page['menu_title'] ),
+					esc_html__( 'Pro', 'ai-marketing-expert' )
+				);
+
+				$this->hook_suffixes[] = add_submenu_page(
+					'ai-marketing-expert',
+					$page['page_title'],
+					$promo_title,
+					'manage_options',
+					$page['slug'],
+					array( $this, 'render_app' )
+				);
+				continue;
+			}
+
 			if ( ! $this->modules->is_active( $module_id ) ) {
 				continue;
 			}
@@ -186,7 +209,8 @@ class Admin {
 		}
 
 		foreach ( $this->get_module_admin_pages() as $module_id => $page ) {
-			if ( $current_page === $page['slug'] && ! $this->modules->is_active( $module_id ) ) {
+			// Only redirect when the module exists and was explicitly deactivated by the admin.
+			if ( $current_page === $page['slug'] && null !== $this->modules->get( $module_id ) && ! $this->modules->is_active( $module_id ) ) {
 				wp_safe_redirect( admin_url( 'admin.php?page=ai-marketing-expert-settings&tab=modules&module_disabled=1' ) );
 				exit;
 			}
@@ -225,6 +249,7 @@ class Admin {
 		// Enqueue styles.
 		// style-index.css contains vendor CSS (e.g. @xyflow/react) extracted
 		// from JS-imported stylesheets – it must be loaded before our own CSS.
+		$dashboard_style_deps = array( 'wp-components' );
 		if ( file_exists( AIME_PLUGIN_DIR . 'build/style-index.css' ) ) {
 			wp_enqueue_style(
 				'aime-dashboard-vendor',
@@ -232,12 +257,13 @@ class Admin {
 				array( 'wp-components' ),
 				$version
 			);
+			$dashboard_style_deps[] = 'aime-dashboard-vendor';
 		}
 		if ( file_exists( AIME_PLUGIN_DIR . 'build/index.css' ) ) {
 			wp_enqueue_style(
 				'aime-dashboard',
 				AIME_PLUGIN_URL . 'build/index.css',
-				array( 'wp-components', 'aime-dashboard-vendor' ),
+				$dashboard_style_deps,
 				$version
 			);
 		}
@@ -248,6 +274,15 @@ class Admin {
 			'aimeData',
 			$this->get_localized_data()
 		);
+
+		/**
+		 * Fires after core dashboard assets are enqueued so external add-ons
+		 * (e.g. AI Marketing Expert Pro) can enqueue their own scripts/styles.
+		 *
+		 * @param string $hook_suffix Current admin page hook suffix.
+		 * @param Admin  $admin       Admin handler instance.
+		 */
+		do_action( 'aime_admin_enqueue_assets', $hook_suffix, $this );
 
 		// WordPress media uploader (for image uploads).
 		wp_enqueue_media();

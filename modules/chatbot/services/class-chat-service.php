@@ -72,6 +72,7 @@ class ChatService {
 		$global_settings = get_option( 'aime_chatbot_settings', array() );
 		$enable_buy_now  = ! empty( $global_settings['enable_buy_now_link'] );
 		$actions         = $this->parse_actions( $ai_content, $enable_buy_now );
+		$actions         = (array) apply_filters( 'aime_chatbot_response_actions', $actions, $conversation, $visitor_message, $ai_content, $enable_buy_now );
 		$ai_content      = $this->strip_action_tags( $ai_content );
 
 		// Never store/show an empty bubble. If the model replied with only an

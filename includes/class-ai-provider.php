@@ -455,6 +455,13 @@ class AiProvider {
 		return 'available' === $health['status'];
 	}
 
+	/**
+	 * Public helper to manually clear a connection's cooldown/health state.
+	 */
+	public static function reset_connection_health( string $conn_id ): void {
+		self::clear_connection_health( sanitize_key( $conn_id ) );
+	}
+
 	private static function clear_connection_health( string $conn_id ): void {
 		if ( '' === $conn_id ) {
 			return;
@@ -476,7 +483,13 @@ class AiProvider {
 		$health = self::get_health_bucket();
 		$previous = $health[ $conn_id ] ?? array();
 		$status = 'temporary_error' === $classification['type'] ? 'cooldown' : $classification['type'];
-		$retry_after = 'auth_error' === $classification['type'] ? 0 : time() + absint( $classification['cooldown'] ?? self::TEMPORARY_COOLDOWN );
+		$prev_fails = absint( $previous['failed_count'] ?? 0 );
+		$cooldown_secs = absint( $classification['cooldown'] ?? self::TEMPORARY_COOLDOWN );
+		if ( 'temporary_error' === $classification['type'] && 0 === $prev_fails ) {
+			// First transient hiccup (e.g. single 503/timeout): short 60s pause; escalate to 5m on repeat failure.
+			$cooldown_secs = min( 60, $cooldown_secs );
+		}
+		$retry_after = 'auth_error' === $classification['type'] ? 0 : time() + $cooldown_secs;
 
 		$health[ $conn_id ] = array(
 			'status'       => $status,
