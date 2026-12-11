@@ -52,14 +52,15 @@ class Admin {
 	 * Register admin menu and submenu pages.
 	 */
 	public function register_menu(): void {
-		// Main menu page — Dashboard.
+		// Main menu page — Dashboard (position 58 places it cleanly above Appearance without touching core menus).
 		$this->hook_suffix = add_menu_page(
 			__( 'AI Marketing Expert', 'ai-marketing-expert' ),
 			__( 'AI Marketing', 'ai-marketing-expert' ),
 			'manage_options',
 			'ai-marketing-expert',
 			array( $this, 'render_app' ),
-			'dashicons-megaphone'
+			'dashicons-megaphone',
+			58
 		);
 
 		$this->hook_suffixes[] = $this->hook_suffix;
@@ -159,30 +160,30 @@ class Admin {
 	 */
 	private function get_module_admin_pages(): array {
 		return array(
-			'email-marketing'   => array(
+			'email-marketing'     => array(
 				'slug'       => 'ai-marketing-expert-email',
 				'page_title' => __( 'Email Marketing', 'ai-marketing-expert' ),
 				'menu_title' => __( 'Email Marketing', 'ai-marketing-expert' ),
 			),
-			'seo'               => array(
-				'slug'       => 'ai-marketing-expert-seo',
-				'page_title' => __( 'SEO Analyzer', 'ai-marketing-expert' ),
-				'menu_title' => __( 'SEO Analyzer', 'ai-marketing-expert' ),
-			),
-			'content-generator' => array(
-				'slug'       => 'ai-marketing-expert-content',
-				'page_title' => __( 'Content Generator', 'ai-marketing-expert' ),
-				'menu_title' => __( 'Content Generator', 'ai-marketing-expert' ),
-			),
-			'chatbot'           => array(
+			'chatbot'             => array(
 				'slug'       => 'ai-marketing-expert-chatbot',
 				'page_title' => __( 'Chatbot', 'ai-marketing-expert' ),
 				'menu_title' => __( 'Chatbot', 'ai-marketing-expert' ),
 			),
-			'social-media'      => array(
+			'content-generator'   => array(
+				'slug'       => 'ai-marketing-expert-content',
+				'page_title' => __( 'Content Generator', 'ai-marketing-expert' ),
+				'menu_title' => __( 'Content Generator', 'ai-marketing-expert' ),
+			),
+			'social-media'        => array(
 				'slug'       => 'ai-marketing-expert-social',
 				'page_title' => __( 'Social Media', 'ai-marketing-expert' ),
 				'menu_title' => __( 'Social Media', 'ai-marketing-expert' ),
+			),
+			'seo'                 => array(
+				'slug'       => 'ai-marketing-expert-seo',
+				'page_title' => __( 'SEO Analyzer', 'ai-marketing-expert' ),
+				'menu_title' => __( 'SEO Analyzer', 'ai-marketing-expert' ),
 			),
 			'workflow-automation' => array(
 				'slug'       => 'ai-marketing-expert-workflow-automation',

@@ -737,8 +737,10 @@
 		color: var(--aime-chat-text) !important;
 		background: var(--aime-chat-input-bg, var(--aime-chat-bg)) !important;
 		transition: border-color 0.15s;
-		max-height: 100px;
-		overflow-y: auto;
+		height: auto;
+		min-height: 40px !important;
+		max-height: 112px !important;
+		overflow-y: hidden;
 
 		&::placeholder {
 			color: var(--aime-chat-text-muted);

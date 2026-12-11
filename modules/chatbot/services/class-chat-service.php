@@ -55,7 +55,7 @@ class ChatService {
 
 		// 4. Call AI provider.
 		$start_time = microtime( true );
-		$ai_result  = AiProvider::generate( $prompt, 'text', 1024 );
+		$ai_result  = AiProvider::generate( $prompt, 'text', 3072 );
 		$response_ms = (int) ( ( microtime( true ) - $start_time ) * 1000 );
 
 		if ( ! $ai_result['success'] ) {

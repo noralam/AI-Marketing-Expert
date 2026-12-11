@@ -645,6 +645,12 @@ class AiProvider {
 			return array( 'type' => 'bad_request', 'reason' => 'request_or_model_error', 'cooldown' => 0 );
 		}
 
+		// Output-level issues (reasoning token exhaustion, empty output, content filter)
+		// are NOT provider outages/rate limits — never put a healthy connection into cooldown.
+		if ( false !== strpos( $message, 'finish_reason: length' ) || false !== strpos( $message, 'returned no content' ) || false !== strpos( $message, 'returned empty content' ) || false !== strpos( $message, 'content filter' ) ) {
+			return array( 'type' => 'bad_request', 'reason' => 'empty_or_truncated_output', 'cooldown' => 0 );
+		}
+
 		// No status code — transport failure or legacy caller. Fall back to
 		// string matching.
 		if ( false !== strpos( $message, 'invalid api key' ) || false !== strpos( $message, 'incorrect api key' ) || false !== strpos( $message, 'unauthorized' ) || false !== strpos( $message, '401' ) ) {
