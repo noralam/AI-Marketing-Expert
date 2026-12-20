@@ -311,7 +311,7 @@ class AbilitiesBridge {
 		if ( $leads_only ) {
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT id, bot_id, visitor_name, visitor_email, status, message_count, page_url, created_at, updated_at
+					"SELECT id, bot_id, visitor_name, visitor_email, status, lead_captured, page_url, started_at, created_at, updated_at
 					 FROM %i
 					 WHERE visitor_email IS NOT NULL AND visitor_email != ''
 					 ORDER BY updated_at DESC
@@ -324,7 +324,7 @@ class AbilitiesBridge {
 		} else {
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					'SELECT id, bot_id, visitor_name, visitor_email, status, message_count, page_url, created_at, updated_at
+					'SELECT id, bot_id, visitor_name, visitor_email, status, lead_captured, page_url, started_at, created_at, updated_at
 					 FROM %i
 					 ORDER BY updated_at DESC
 					 LIMIT %d',
@@ -346,8 +346,8 @@ class AbilitiesBridge {
 
 		$input           = is_array( $input ) ? $input : array();
 		$campaign_limit  = max( 1, min( 20, absint( $input['recent_campaigns'] ?? 5 ) ) );
-		$subs_table      = $wpdb->prefix . 'aime_email_subscribers';
-		$campaigns_table = $wpdb->prefix . 'aime_email_campaigns';
+		$subs_table      = $wpdb->prefix . 'aime_subscribers';
+		$campaigns_table = $wpdb->prefix . 'aime_campaigns';
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Live admin ability query.
 		$total_subs = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $subs_table ) );
@@ -356,7 +356,7 @@ class AbilitiesBridge {
 		);
 		$campaigns = $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT id, name, subject, status, total_recipients, sent_count, open_count, click_count, sent_at, created_at
+				'SELECT id, title, email_subject, status, recipients_count, scheduled_at, created_at, updated_at
 				 FROM %i
 				 ORDER BY id DESC
 				 LIMIT %d',
