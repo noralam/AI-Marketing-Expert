@@ -46,6 +46,9 @@ class Admin {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'admin_init', array( $this, 'redirect_inactive_module_pages' ) );
 		add_filter( 'plugin_action_links_' . AIME_PLUGIN_BASENAME, array( $this, 'plugin_action_links' ) );
+
+		require_once AIME_PLUGIN_DIR . 'includes/admin/class-pro-promo-notice.php';
+		ProPromoNotice::init();
 	}
 
 	/**
