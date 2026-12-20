@@ -252,6 +252,8 @@
 		} );
 		html += '</div></div>';
 
+		html += '<div class="aime-dw-body' + ( state.loading ? ' is-loading' : '' ) + '">';
+
 		html += '<div class="aime-dw-kpis">'
 			+ '<div class="aime-dw-kpi"><div class="aime-dw-kpi-label">' + ( state.period === 'live' ? 'Active Now' : 'Visitors' ) + '</div><div class="aime-dw-kpi-val">' + Number( visitors ).toLocaleString() + '</div></div>'
 			+ '<div class="aime-dw-kpi"><div class="aime-dw-kpi-label">' + ( state.period === 'live' ? 'Active Pages' : 'Pageviews' ) + '</div><div class="aime-dw-kpi-val">' + Number( views ).toLocaleString() + '</div></div>'
@@ -271,6 +273,8 @@
 			+ '</div>'
 			+ renderList()
 			+ '</div>';
+
+		html += '</div>';
 
 		if ( ! cfg.showLivePill && cfg.livePromoUrl ) {
 			html += '<div class="aime-dw-pro-hint">'
@@ -296,7 +300,7 @@
 					state.period = p;
 					state.page = 1;
 					if ( p === 'live' && state.tab === 'sources' ) state.tab = 'pages';
-					loadData( false );
+					loadData( true );
 				}
 			} );
 		} );
@@ -339,64 +343,61 @@
 		}
 	}
 
-	var periodCache = {};
+	var reqSeq = 0;
 
 	function loadData( forceRefresh ) {
-		if ( ! forceRefresh && state.period !== 'live' && periodCache[ state.period ] ) {
-			var cached = periodCache[ state.period ];
-			state.data = cached.data;
-			state.cities = cached.cities;
-			state.loading = false;
-			render();
-			return;
-		}
+		var mySeq = ++reqSeq;
+		var targetPeriod = state.period;
 
 		state.loading = true;
 		render();
 
 		var mainReq;
-		if ( state.period === 'live' ) {
+		if ( targetPeriod === 'live' ) {
 			mainReq = apiFetch( '/analytics/live' );
-		} else if ( state.period === 'yesterday' ) {
+		} else if ( targetPeriod === 'yesterday' ) {
 			mainReq = apiFetch( '/analytics/yesterday' );
 		} else {
-			mainReq = apiFetch( '/analytics/overview?period=' + encodeURIComponent( state.period ) );
+			mainReq = apiFetch( '/analytics/overview?period=' + encodeURIComponent( targetPeriod ) );
 		}
 
+		var fetchLive = cfg.showLivePill && targetPeriod !== 'live' && ( forceRefresh || state.liveCount === null );
 		var tasks = [ mainReq ];
-		if ( cfg.showLivePill && state.period !== 'live' && ( forceRefresh || state.liveCount === null ) ) {
+		if ( fetchLive ) {
 			tasks.push( apiFetch( '/analytics/live' ).catch( function () { return null; } ) );
 		}
-		if ( cfg.citiesEnabled && state.period !== 'live' ) {
-			tasks.push( apiFetch( '/analytics/cities?period=' + encodeURIComponent( state.period ) ).catch( function () { return null; } ) );
+		if ( cfg.citiesEnabled && targetPeriod !== 'live' ) {
+			tasks.push( apiFetch( '/analytics/cities?period=' + encodeURIComponent( targetPeriod ) ).catch( function () { return null; } ) );
 		}
-
-		var fetchedLive = cfg.showLivePill && state.period !== 'live' && ( forceRefresh || state.liveCount === null );
 
 		Promise.all( tasks )
 			.then( function ( results ) {
+				// Discard stale responses if the user already switched to another tab.
+				if ( mySeq !== reqSeq ) {
+					return;
+				}
 				state.data = results[ 0 ] || {};
 				var idx = 1;
-				if ( fetchedLive ) {
+				if ( fetchLive ) {
 					var liveRes = results[ idx++ ];
 					if ( liveRes && typeof liveRes.active_now !== 'undefined' ) {
 						state.liveCount = liveRes.active_now;
 					}
-				} else if ( state.period === 'live' ) {
+				} else if ( targetPeriod === 'live' ) {
 					state.liveCount = state.data.active_now || 0;
 				}
-				if ( cfg.citiesEnabled && state.period !== 'live' ) {
+				if ( cfg.citiesEnabled && targetPeriod !== 'live' ) {
 					var cityRes = results[ idx++ ];
 					state.cities = ( cityRes && Array.isArray( cityRes.cities ) ) ? cityRes.cities : [];
 				} else {
 					state.cities = [];
 				}
-				if ( state.period !== 'live' ) {
-					periodCache[ state.period ] = { data: state.data, cities: state.cities };
-				}
 			} )
 			.catch( function () {} )
 			.finally( function () {
+				if ( mySeq !== reqSeq ) {
+					return;
+				}
 				state.loading = false;
 				render();
 			} );
@@ -411,10 +412,9 @@
 		if ( Array.isArray( cfg.initialCities ) ) {
 			state.cities = cfg.initialCities;
 		}
-		periodCache.today = { data: state.data, cities: state.cities };
 		state.loading = false;
 		render();
 	} else {
-		loadData( false );
+		loadData( true );
 	}
 } )();

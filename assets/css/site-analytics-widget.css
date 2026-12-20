@@ -93,6 +93,16 @@
 	margin-bottom: 8px;
 }
 
+.aime-dw-body {
+	transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
+.aime-dw-body.is-loading {
+	opacity: 0.48;
+	filter: blur(1.2px);
+	pointer-events: none;
+}
+
 .aime-dw-kpi {
 	background: #f8fafc;
 	border: 1px solid #e2e8f0;
