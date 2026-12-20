@@ -128,7 +128,7 @@ final class Plugin {
 			}
 			$schedules['every_minute'] = array(
 				'interval' => $interval,
-				'display'  => __( 'Every Minute', 'ai-marketing-expert' ),
+				'display'  => did_action( 'init' ) ? __( 'Every Minute', 'ai-marketing-expert' ) : 'Every Minute',
 			);
 		}
 		return $schedules;
