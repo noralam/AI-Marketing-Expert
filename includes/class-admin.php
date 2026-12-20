@@ -72,7 +72,7 @@ class Admin {
 			: ( ! empty( $branding['plugin_name'] ) ? (string) $branding['plugin_name'] : __( 'AI Marketing', 'ai-marketing-expert' ) );
 		$menu_icon  = ! empty( $branding['logo_url'] ) ? esc_url_raw( (string) $branding['logo_url'] ) : 'dashicons-megaphone';
 
-		// Main menu page — Dashboard (position 58 places it cleanly above Appearance without touching core menus).
+		// Main menu page — Dashboard (position 30 places it cleanly below core content menus: Dashboard, Posts, Media, Pages, Comments).
 		$this->hook_suffix = add_menu_page(
 			$page_title,
 			$menu_title,
@@ -80,7 +80,7 @@ class Admin {
 			'ai-marketing-expert',
 			array( $this, 'render_app' ),
 			$menu_icon,
-			58
+			30
 		);
 
 		$this->hook_suffixes[] = $this->hook_suffix;
