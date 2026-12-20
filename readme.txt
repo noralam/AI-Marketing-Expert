@@ -158,7 +158,7 @@ Everything listed above is **100% free and fully functional** in this plugin. Fo
 **Quick Setup (2 Minutes):**
 
 1. Go to **AI Marketing → Settings → AI Providers** and connect an AI key (**Google AI Studio / Gemini** is free to start).
-2. Enable the modules you want (AI Chatbot, Email Marketing, Social Media, Content Generator, SEO Analyzer).
+2. Enable the modules you want (AI Chatbot, Email Marketing, Social Media, Content Generator, SEO Analyzer, Site Analytics).
 3. Configure SMTP under **Email Marketing → SMTP** if you plan to send email campaigns.
 
 == Frequently Asked Questions ==
@@ -169,7 +169,7 @@ AI Marketing Expert is an all-in-one WordPress AI marketing automation suite for
 
 = Is the core plugin really free with no subscriber or chat limits? =
 
-Yes. All five core modules—AI Chatbot, Email Marketing (unlimited subscribers & campaigns), Social Media Scheduler, AI Content Generator, and SEO Analyzer—are 100% free with zero artificial quotas or usage caps. You only supply your own AI provider API key (and SMTP credentials for sending email).
+Yes. All six core modules—AI Chatbot, Email Marketing (unlimited subscribers & campaigns), Social Media Scheduler, AI Content Generator, SEO Analyzer, and Cookieless Site Analytics (with 0ms Instant Analytics Dashboard Widget)—are 100% free with zero artificial quotas or usage caps. You only supply your own AI provider API key (and SMTP credentials for sending email).
 
 = Which AI provider is easiest to start with for free? =
 
@@ -193,7 +193,11 @@ AI Marketing Expert includes **Smart Auto-Fallback** and **Smart Cooldown**. If 
 
 = Will this plugin slow down my website? =
 
-No. All AI generation, SEO audits, social scheduling, and email sending run inside wp-admin or via background WP-Cron jobs. The only frontend script is the optional chatbot widget, which loads asynchronously only on pages where you enable it.
+No. All AI generation, SEO audits, social scheduling, and email sending run inside wp-admin or via background WP-Cron jobs. On the frontend, only the optional chatbot widget and lightweight cookieless Site Analytics beacon (`navigator.sendBeacon`) load asynchronously when enabled.
+
+= Does AI Marketing Expert support WordPress 7.x Abilities API and MCP agents? =
+
+Yes. On WordPress 6.9+ / 7.2, the plugin automatically registers 6 administrator-gated abilities (`get-site-analytics`, `get-chatbot-leads`, `get-email-stats`, `run-seo-audit`, `list-social-accounts`, and `create-social-draft`). Whenever the official WordPress MCP Adapter plugin is active, AI agents like Claude, ChatGPT, Cursor, or VS Code can securely access these tools.
 
 = Is my subscriber and customer data kept private? =
 
@@ -273,7 +277,7 @@ AI Marketing Expert connects to external services only when configured by an adm
 * Improved: Chatbot Inbox view with single-line status pills, overlapping top-left bot avatar badge for full-width chat bubbles, and adaptive WooCommerce tips.
 * Improved: Scoped responsive & alignment polish across all admin screens (`flex-flow: row wrap`, checkbox baseline alignment, responsive table scroll wrappers).
 * Fixed: Social Media `Publish Now` status race condition across Facebook, LinkedIn, and X, plus server-side OAuth proxy Instagram Business/Creator account discovery with zero hardcoded app secrets.
-* Compliance: Completed clean physical Free/Pro separation with 41/41 ExtensionSlots, zero `has_pro` checks, zero locked features, and 0 Errors on WordPress Plugin Check (PCP).
+* Compliance: Completed clean physical Free/Pro separation with 40/40 ExtensionSlots, zero `has_pro` checks, zero locked features, WP.org-safe admin menu ordering (position 30), and 0 Errors / 0 Warnings on WordPress Plugin Check (PCP).
 
 = 1.3.0 =
 * New: Redesigned Executive Command Center Dashboard v2 — 4 Executive KPI cards with 14-day SVG sparklines, 7d/30d/90d Marketing Activity chart with compact K/M axis labels and Balanced (`sqrt`) / Linear scale toggle, Needs Attention action panel, and a structured 4-column AI Usage (30d) summary table.
@@ -442,6 +446,9 @@ AI Marketing Expert connects to external services only when configured by an adm
 * React-based unified admin dashboard
 
 == Upgrade Notice ==
+
+= 1.3.1 =
+Major feature & stability update: New Cookieless Site Analytics module with 0ms Instant Analytics WP Dashboard Widget, Native WordPress 6.9+ / 7.2 Abilities API & MCP Adapter support (6 secure admin tools), Chatbot Inbox & full-width bubble UI, Social Media Publish Now & Instagram OAuth fixes, and 0 Errors / 0 Warnings on WordPress Plugin Check (PCP).
 
 = 1.3.0 =
 Major feature, UX, and security release: Redesigned Executive Dashboard v2, Inline AI Selection Rewrite, Import & Refresh WP Posts, SEO-to-Content Write Bridge, Chatbot Live Test Preview, Starter Chips, Automatic A2UI Quick Links, Hardened Theme Isolation, Smart 60s AI Cooldown, Pre-Auth Webhook Rate Limiting, and WordPress 7.2 compatibility.
