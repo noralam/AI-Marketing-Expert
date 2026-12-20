@@ -355,7 +355,7 @@ class SiteAnalyticsModule extends Module {
 	 * Render WP Dashboard interactive analytics widget container.
 	 */
 	public function render_dashboard_widget(): void {
-		echo '<div id="aime-sa-dashboard-widget"><div class="aime-dw-empty">' . esc_html__( 'Loading traffic pulse...', 'ai-marketing-expert' ) . '</div></div>';
+		echo '<div id="aime-sa-dashboard-widget"><div class="aime-dw-empty">' . esc_html__( 'Loading Instant Analytics...', 'ai-marketing-expert' ) . '</div></div>';
 	}
 
 	private function get_visitor_hash(): string {
