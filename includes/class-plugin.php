@@ -153,6 +153,10 @@ final class Plugin {
 			$this->dashboard_widget = new DashboardWidget( $this->modules );
 		}
 
+		// Register WordPress 6.9+ / 7.x Abilities API & MCP Adapter bridge (zero overhead on older WP).
+		require_once AIME_PLUGIN_DIR . 'includes/class-abilities-bridge.php';
+		AbilitiesBridge::init();
+
 		/**
 		 * Fires after the plugin is fully loaded.
 		 *

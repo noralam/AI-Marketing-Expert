@@ -138,7 +138,7 @@ Everything listed above is **100% free and fully functional** in this plugin. Fo
 * **Parameterized SQL (`$wpdb->prepare`)** with `%i` table identifiers across all database queries.
 * **Pre-Authentication IP Rate Limiting** on inbound webhooks and external cron endpoints to prevent brute-force attacks.
 * **SSRF Protection** on remote URL fetches and stock media sideloading, plus **HMAC-signed** tracking and recovery links.
-* **Full WordPress Coding Standards & Plugin Check (PCP)** compliance—tested up to **WordPress 7.2** and **PHP 8.0–8.4+**.
+* **Full WordPress Coding Standards, Abilities API (MCP) & Plugin Check (PCP)** compliance—native WordPress 6.9+ / 7.2 Abilities API registration (automatically exposes 6 secure admin tools via the official WordPress MCP Adapter), tested up to **WordPress 7.2** and **PHP 8.0–8.4+**.
 
 == Installation ==
 
@@ -268,6 +268,7 @@ AI Marketing Expert connects to external services only when configured by an adm
 == Changelog ==
 
 = 1.3.1 =
+* New: Native WordPress 6.9+ / 7.x Abilities API & MCP Adapter Support — registers 6 administrator-gated abilities (`get-site-analytics`, `get-chatbot-leads`, `get-email-stats`, `run-seo-audit`, `list-social-accounts`, `create-social-draft`) so AI agents (Claude, ChatGPT, Cursor, VS Code) can securely query analytics, leads, SEO audits, and create social drafts when the official WordPress MCP Adapter is active.
 * New: Cookieless Site Analytics Module & 0ms Instant Analytics WordPress Dashboard Widget — self-hosted, GDPR-friendly traffic tracking with Today, 3D, 7D, and 30D hourly/daily trend charts, Top Pages, Countries, and Traffic Sources, preloaded in PHP for instant 0ms rendering.
 * Improved: Chatbot Inbox view with single-line status pills, overlapping top-left bot avatar badge for full-width chat bubbles, and adaptive WooCommerce tips.
 * Improved: Scoped responsive & alignment polish across all admin screens (`flex-flow: row wrap`, checkbox baseline alignment, responsive table scroll wrappers).
